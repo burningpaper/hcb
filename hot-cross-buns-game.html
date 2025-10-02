@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hot Cross Buns Piano Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 900px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .instructions {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .sequence-display {
+            text-align: center;
+            margin-bottom: 20px;
+            min-height: 40px;
+        }
+
+        .note-bubble {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 8px 16px;
+            margin: 5px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 1.1em;
+            animation: popIn 0.3s ease;
+        }
+
+        @keyframes popIn {
+            0% {
+                transform: scale(0);
+            }
+            50% {
+                transform: scale(1.2);
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        .piano {
+            display: flex;
+            justify-content: center;
+            margin: 30px 0;
+            position: relative;
+            height: 200px;
+        }
+
+        .white-key {
+            width: 70px;
+            height: 200px;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 0 0 5px 5px;
+            cursor: pointer;
+            transition: all 0.1s;
+            position: relative;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 10px;
+            font-weight: bold;
+            color: #666;
+        }
+
+        .white-key:hover {
+            background: #f0f0f0;
+        }
+
+        .white-key:active,
+        .white-key.pressed {
+            background: #ddd;
+            transform: translateY(2px);
+        }
+
+        .reset-button {
+            display: block;
+            margin: 20px auto;
+            padding: 12px 30px;
+            font-size: 1.1em;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .reset-button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .reset-button:active {
+            transform: translateY(0);
+        }
+
+        .image-reveal {
+            text-align: center;
+            margin-top: 30px;
+            display: none;
+        }
+
+        .image-reveal.show {
+            display: block;
+            animation: fadeIn 1s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .success-message {
+            color: #4caf50;
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        .revealed-image {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .feedback {
+            text-align: center;
+            margin-top: 10px;
+            min-height: 30px;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .feedback.error {
+            color: #f44336;
+        }
+
+        .feedback.success {
+            color: #4caf50;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎹 Hot Cross Buns Piano Game</h1>
+        <p class="instructions">
+            Play the first 6 notes of "Hot Cross Buns": 
+        </p>
+        
+        <div class="sequence-display" id="sequenceDisplay"></div>
+        
+        <div class="piano" id="piano">
+            <div class="white-key" data-note="C">C</div>
+            <div class="white-key" data-note="D">D</div>
+            <div class="white-key" data-note="E">E</div>
+            <div class="white-key" data-note="F">F</div>
+            <div class="white-key" data-note="G">G</div>
+            <div class="white-key" data-note="A">A</div>
+            <div class="white-key" data-note="B">B</div>
+        </div>
+
+        <div class="feedback" id="feedback"></div>
+
+        <button class="reset-button" id="resetButton">Reset</button>
+
+        <div class="image-reveal" id="imageReveal">
+            <div class="success-message">🎉 Success! You played it correctly! 🎉</div>
+            <img src="IMG_3850.png" 
+                 alt="Hot Cross Buns" 
+                 class="revealed-image">
+        </div>
+    </div>
+
+    <script>
+        // Audio context for sound generation
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const audioContext = new AudioContext();
+
+        // Note frequencies (in Hz)
+        const noteFrequencies = {
+            'C': 261.63,
+            'D': 293.66,
+            'E': 329.63,
+            'F': 349.23,
+            'G': 392.00,
+            'A': 440.00,
+            'B': 493.88
+        };
+
+        // Target sequence for "Hot Cross Buns"
+        const targetSequence = ['E', 'D', 'C', 'E', 'D', 'C'];
+        let currentSequence = [];
+        let gameWon = false;
+
+        const sequenceDisplay = document.getElementById('sequenceDisplay');
+        const feedback = document.getElementById('feedback');
+        const imageReveal = document.getElementById('imageReveal');
+        const resetButton = document.getElementById('resetButton');
+        const keys = document.querySelectorAll('.white-key');
+
+        // Play sound for a note
+        function playNote(frequency) {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.frequency.value = frequency;
+            oscillator.type = 'sine';
+
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.5);
+        }
+
+        // Update the sequence display
+        function updateDisplay() {
+            sequenceDisplay.innerHTML = currentSequence
+                .map(note => `<span class="note-bubble">${note}</span>`)
+                .join('');
+        }
+
+        // Check if the current sequence matches the target
+        function checkSequence() {
+            if (currentSequence.length === targetSequence.length) {
+                const isCorrect = currentSequence.every((note, index) => note === targetSequence[index]);
+                
+                if (isCorrect) {
+                    gameWon = true;
+                    feedback.textContent = '🎵 Perfect! 🎵';
+                    feedback.className = 'feedback success';
+                    setTimeout(() => {
+                        imageReveal.classList.add('show');
+                    }, 500);
+                } else {
+                    feedback.textContent = '❌ Not quite right. Try again!';
+                    feedback.className = 'feedback error';
+                    setTimeout(() => {
+                        resetGame();
+                    }, 1500);
+                }
+            }
+        }
+
+        // Reset the game
+        function resetGame() {
+            currentSequence = [];
+            gameWon = false;
+            updateDisplay();
+            feedback.textContent = '';
+            feedback.className = 'feedback';
+            imageReveal.classList.remove('show');
+        }
+
+        // Handle key press
+        function handleKeyPress(note, keyElement) {
+            if (gameWon) return;
+
+            // Resume audio context if needed (for some browsers)
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+
+            // Play the note sound
+            playNote(noteFrequencies[note]);
+
+            // Visual feedback
+            keyElement.classList.add('pressed');
+            setTimeout(() => {
+                keyElement.classList.remove('pressed');
+            }, 200);
+
+            // Add note to sequence
+            currentSequence.push(note);
+            updateDisplay();
+            checkSequence();
+        }
+
+        // Add click event listeners to keys
+        keys.forEach(key => {
+            key.addEventListener('click', () => {
+                const note = key.getAttribute('data-note');
+                handleKeyPress(note, key);
+            });
+        });
+
+        // Add keyboard support
+        document.addEventListener('keydown', (e) => {
+            const keyMap = {
+                'a': 'C',
+                's': 'D',
+                'd': 'E',
+                'f': 'F',
+                'g': 'G',
+                'h': 'A',
+                'j': 'B'
+            };
+
+            const note = keyMap[e.key.toLowerCase()];
+            if (note) {
+                const keyElement = document.querySelector(`[data-note="${note}"]`);
+                if (keyElement) {
+                    handleKeyPress(note, keyElement);
+                }
+            }
+        });
+
+        // Reset button
+        resetButton.addEventListener('click', resetGame);
+
+        // Initialize display
+        updateDisplay();
+    </script>
+</body>
+</html>
